@@ -1,10 +1,12 @@
-package com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli;
+﻿package com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli;
 
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.*;
-import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.ProviderController;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.educando.EducandoQueriesHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.ConsoleIO;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.UserResponsePrinter;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.menu.MenuOption;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.EducandoController;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.ProviderController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.UserController;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Map;
@@ -24,6 +26,7 @@ public final class UserManagementCli {
 
   private final UserController userController;
   private final ProviderController providerController;
+  private final EducandoController educandoController;
   private final ConsoleIO console;
 
   public void start() {
@@ -64,20 +67,21 @@ public final class UserManagementCli {
   }
 
   private Map<MenuOption, OperationHandler> buildHandlers(final UserResponsePrinter printer) {
-        return Map.ofEntries(
-                Map.entry(MenuOption.LIST_USERS, new ListUsersHandler(userController, printer)),
-                Map.entry(MenuOption.FIND_USER, new FindUserByIdHandler(userController, console, printer)),
-                Map.entry(MenuOption.CREATE_USER, new CreateUserHandler(userController, console, printer)),
-                Map.entry(MenuOption.UPDATE_USER, new UpdateUserHandler(userController, console, printer)),
-                Map.entry(MenuOption.DELETE_USER, new DeleteUserHandler(userController, console)),
-                Map.entry(MenuOption.LOGIN, new LoginHandler(userController, console, printer)),
-                Map.entry(MenuOption.LIST_PROVIDERS, new ListProvidersHandler(providerController, console)),
-                Map.entry(MenuOption.FIND_PROVIDER, new FindProviderByIdHandler(providerController, console)),
-                Map.entry(MenuOption.CREATE_PROVIDER, new CreateProviderHandler(providerController, console)),
-                Map.entry(MenuOption.UPDATE_PROVIDER, new UpdateProviderHandler(providerController, console)),
-                Map.entry(MenuOption.DELETE_PROVIDER, new DeleteProviderHandler(providerController, console))
-        );
-    }
+    return Map.ofEntries(
+        Map.entry(MenuOption.LIST_USERS, new ListUsersHandler(userController, printer)),
+        Map.entry(MenuOption.FIND_USER, new FindUserByIdHandler(userController, console, printer)),
+        Map.entry(MenuOption.CREATE_USER, new CreateUserHandler(userController, console, printer)),
+        Map.entry(MenuOption.UPDATE_USER, new UpdateUserHandler(userController, console, printer)),
+        Map.entry(MenuOption.DELETE_USER, new DeleteUserHandler(userController, console)),
+        Map.entry(MenuOption.LOGIN, new LoginHandler(userController, console, printer)),
+        Map.entry(MenuOption.LIST_PROVIDERS, new ListProvidersHandler(providerController, console)),
+        Map.entry(MenuOption.FIND_PROVIDER, new FindProviderByIdHandler(providerController, console)),
+        Map.entry(MenuOption.CREATE_PROVIDER, new CreateProviderHandler(providerController, console)),
+        Map.entry(MenuOption.UPDATE_PROVIDER, new UpdateProviderHandler(providerController, console)),
+        Map.entry(MenuOption.DELETE_PROVIDER, new DeleteProviderHandler(providerController, console)),
+        Map.entry(MenuOption.EDUCANDO_QUERIES, new EducandoQueriesHandler(educandoController, console))
+    );
+  }
 
   private void printMenu() {
     console.println();

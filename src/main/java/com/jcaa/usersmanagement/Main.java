@@ -1,4 +1,4 @@
-package com.jcaa.usersmanagement;
+﻿package com.jcaa.usersmanagement;
 
 import com.jcaa.usersmanagement.infrastructure.config.DependencyContainer;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.UserManagementCli;
@@ -15,7 +15,12 @@ public final class Main {
     log.info("Starting Users Management System...");
     final DependencyContainer container = new DependencyContainer();
     try (final Scanner scanner = new Scanner(System.in)) {
-      new UserManagementCli(container.userController(), container.providerController(), new ConsoleIO(scanner, System.out)).start();
+      new UserManagementCli(
+              container.userController(),
+              container.providerController(),
+              container.educandoController(),
+              new ConsoleIO(scanner, System.out))
+          .start();
     }
   }
 }

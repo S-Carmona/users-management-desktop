@@ -1,13 +1,17 @@
-package com.jcaa.usersmanagement.infrastructure.config;
+﻿package com.jcaa.usersmanagement.infrastructure.config;
 
 import com.jcaa.usersmanagement.application.port.in.*;
+import com.jcaa.usersmanagement.application.port.in.educando.EducandoReportUseCase;
 import com.jcaa.usersmanagement.application.service.*;
+import com.jcaa.usersmanagement.application.service.educando.EducandoReportService;
 import com.jcaa.usersmanagement.infrastructure.adapter.email.JavaMailEmailSenderAdapter;
 import com.jcaa.usersmanagement.infrastructure.adapter.email.SmtpConfig;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.DatabaseConfig;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.DatabaseConnectionFactory;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.ProviderRepositoryMySQL;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.UserRepositoryMySQL;
+import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.educando.EducandoQueryRepositoryMySQL;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.EducandoController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.ProviderController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.UserController;
 
@@ -34,6 +38,7 @@ public final class DependencyContainer {
 
     private final UserController userController;
     private final ProviderController providerController;
+    private final EducandoController educandoController;
 
     public DependencyContainer() {
         final AppProperties properties = new AppProperties();
@@ -86,6 +91,12 @@ public final class DependencyContainer {
                         deleteProviderUseCase,
                         getProviderByIdUseCase,
                         getAllProvidersUseCase);
+
+        final EducandoQueryRepositoryMySQL educandoQueryRepository =
+                new EducandoQueryRepositoryMySQL(connection);
+        final EducandoReportUseCase educandoReportUseCase =
+                new EducandoReportService(educandoQueryRepository);
+        this.educandoController = new EducandoController(educandoReportUseCase);
     }
 
     public UserController userController() {
@@ -94,6 +105,10 @@ public final class DependencyContainer {
 
     public ProviderController providerController() {
         return providerController;
+    }
+
+    public EducandoController educandoController() {
+        return educandoController;
     }
 
     private static void initializeSchema(final Connection connection) {
