@@ -1,0 +1,12 @@
+db.host=tu-host-mysql.aivencloud.com
+db.port=28795
+db.name=defaultdb
+db.username=avnadmin
+db.password=TU_CLAVE_AIVEN
+
+smtp.host=smtp-relay.brevo.com
+smtp.port=587
+smtp.username=tu-usuario@brevo.com
+smtp.password=TU_CLAVE_SMTP
+smtp.from.address=tu-correo@educando.edu.co
+smtp.from.name=Educando SA - Sistema de Gestion

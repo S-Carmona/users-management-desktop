@@ -11,7 +11,10 @@ import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.Us
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.ProviderController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.UserController;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.sql.Statement;
 import jakarta.validation.Validator;
 
 public final class DependencyContainer {
@@ -36,13 +39,13 @@ public final class DependencyContainer {
         final AppProperties properties = new AppProperties();
 
         final Connection connection = buildDatabaseConnection(properties);
+        initializeSchema(connection);
         final UserRepositoryMySQL userRepository = new UserRepositoryMySQL(connection);
 
         final JavaMailEmailSenderAdapter emailSender =
                 new JavaMailEmailSenderAdapter(buildSmtpConfig(properties));
         final EmailNotificationService emailNotification = new EmailNotificationService(emailSender);
 
-        // Construir Validator para las validaciones en la capa de aplicación
         final Validator validator = ValidatorProvider.buildValidator();
 
         final CreateUserUseCase createUserUseCase =
@@ -91,6 +94,23 @@ public final class DependencyContainer {
 
     public ProviderController providerController() {
         return providerController;
+    }
+
+    private static void initializeSchema(final Connection connection) {
+        try (InputStream is = DependencyContainer.class.getClassLoader().getResourceAsStream("schema.sql")) {
+            if (is == null) return;
+            final String sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            for (final String rawStmt : sql.split(";")) {
+                final String stmt = rawStmt.trim();
+                if (!stmt.isEmpty()) {
+                    try (Statement statement = connection.createStatement()) {
+                        statement.execute(stmt);
+                    }
+                }
+            }
+        } catch (final Exception exception) {
+            throw new IllegalStateException("Error ejecutando schema.sql en la BD remota: " + exception.getMessage(), exception);
+        }
     }
 
     private static Connection buildDatabaseConnection(final AppProperties properties) {
