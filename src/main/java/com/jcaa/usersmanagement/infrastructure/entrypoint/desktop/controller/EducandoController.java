@@ -1,6 +1,6 @@
 ﻿package com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller;
 
-import com.jcaa.usersmanagement.application.port.in.educando.EducandoReportUseCase;
+import com.jcaa.usersmanagement.application.port.in.educando.EducandoQueriesUseCase;
 import com.jcaa.usersmanagement.domain.model.educando.*;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -8,28 +8,26 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public final class EducandoController {
 
-  private final EducandoReportUseCase reportUseCase;
+  private final EducandoQueriesUseCase useCase;
 
-  public List<ProgramaAcademicoRecord> consultarProgramas(
-      final String estado, final String modalidad) {
-    return reportUseCase.consultarProgramas(estado, modalidad);
+  public List<BienCatalogoRecord> consultarCatalogoBienes(
+      final String tipoBien, final String categoria) {
+    return useCase.consultarCatalogoBienes(tipoBien, categoria);
   }
 
-  public List<EstudianteRecord> buscarEstudiantes(final String filtro) {
-    return reportUseCase.buscarEstudiantes(filtro);
+  public List<ProveedorEducandoRecord> buscarProveedores(final String criterio) {
+    return useCase.buscarProveedores(criterio);
   }
 
-  public List<MatriculaDetalleRecord> consultarMatriculasPorPeriodo(final String periodo) {
-    return reportUseCase.consultarMatriculasPorPeriodo(periodo);
+  public List<SolicitudCompraDetalleRecord> consultarSolicitudesCompra(final String estado) {
+    return useCase.consultarSolicitudesCompra(estado);
   }
 
-  public List<ProgramaConsolidadoRecord> generarConsolidadoPorPrograma(
-      final String estadoMatricula) {
-    return reportUseCase.generarConsolidadoPorPrograma(estadoMatricula);
+  public List<RubroConsolidadoRecord> generarConsolidadoPresupuestal(final int anio) {
+    return useCase.generarConsolidadoPresupuestal(anio);
   }
 
-  public List<PagoDetalleRecord> consultarPagos(
-      final String estadoPago, final String metodoPago) {
-    return reportUseCase.consultarPagos(estadoPago, metodoPago);
+  public List<OrdenCompraDetalleRecord> consultarOrdenesCompra(final String estado) {
+    return useCase.consultarOrdenesCompra(estado);
   }
 }

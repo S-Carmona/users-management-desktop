@@ -1,41 +1,39 @@
 ﻿package com.jcaa.usersmanagement.application.service.educando;
 
-import com.jcaa.usersmanagement.application.port.in.educando.EducandoReportUseCase;
-import com.jcaa.usersmanagement.application.port.out.educando.EducandoQueryPort;
+import com.jcaa.usersmanagement.application.port.in.educando.EducandoQueriesUseCase;
+import com.jcaa.usersmanagement.application.port.out.educando.EducandoQueryRepositoryPort;
 import com.jcaa.usersmanagement.domain.model.educando.*;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
-public final class EducandoReportService implements EducandoReportUseCase {
+public final class EducandoReportService implements EducandoQueriesUseCase {
 
-  private final EducandoQueryPort queryPort;
+  private final EducandoQueryRepositoryPort repository;
 
   @Override
-  public List<ProgramaAcademicoRecord> consultarProgramas(
-      final String estado, final String modalidad) {
-    return queryPort.findProgramasByEstadoAndModalidad(estado, modalidad);
+  public List<BienCatalogoRecord> consultarCatalogoBienes(
+      final String tipoBien, final String categoria) {
+    return repository.findBienesByFiltro(tipoBien, categoria);
   }
 
   @Override
-  public List<EstudianteRecord> buscarEstudiantes(final String filtro) {
-    return queryPort.searchEstudiantesByDocumentoOrNombre(filtro);
+  public List<ProveedorEducandoRecord> buscarProveedores(final String criterio) {
+    return repository.findProveedoresByFiltro(criterio);
   }
 
   @Override
-  public List<MatriculaDetalleRecord> consultarMatriculasPorPeriodo(final String periodo) {
-    return queryPort.findMatriculasByPeriodo(periodo);
+  public List<SolicitudCompraDetalleRecord> consultarSolicitudesCompra(final String estado) {
+    return repository.findSolicitudesByEstado(estado);
   }
 
   @Override
-  public List<ProgramaConsolidadoRecord> generarConsolidadoPorPrograma(
-      final String estadoMatricula) {
-    return queryPort.getConsolidadoFinancieroPorPrograma(estadoMatricula);
+  public List<RubroConsolidadoRecord> generarConsolidadoPresupuestal(final int anio) {
+    return repository.findConsolidadoPresupuestal(anio);
   }
 
   @Override
-  public List<PagoDetalleRecord> consultarPagos(
-      final String estadoPago, final String metodoPago) {
-    return queryPort.findPagosByEstadoAndMetodo(estadoPago, metodoPago);
+  public List<OrdenCompraDetalleRecord> consultarOrdenesCompra(final String estado) {
+    return repository.findOrdenesCompraByEstado(estado);
   }
 }

@@ -5,6 +5,13 @@ import com.jcaa.usersmanagement.domain.model.export.ReportDocument;
 import java.nio.file.Path;
 
 public interface ExportEducandoReportUseCase {
+  record ExportNotificationResult(
+      Path filePath,
+      boolean emailRequested,
+      boolean emailSent,
+      String emailStatusMessage) {}
+
   Path exportOnly(ReportDocument document, ExportFormat format);
-  Path exportAndSendByEmail(ReportDocument document, ExportFormat format, String recipientEmail);
+  ExportNotificationResult exportAndSendByEmail(
+      ReportDocument document, ExportFormat format, String recipientEmail);
 }

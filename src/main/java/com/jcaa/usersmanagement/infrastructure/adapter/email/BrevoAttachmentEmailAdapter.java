@@ -1,13 +1,14 @@
-﻿package com.jcaa.usersmanagement.infrastructure.adapter.email;
+package com.jcaa.usersmanagement.infrastructure.adapter.email;
 
 import com.jcaa.usersmanagement.application.port.out.export.ReportAttachmentMailPort;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Properties;
-import javax.mail.*;
-import javax.mail.internet.InternetAddress;
-import javax.mail.internet.MimeBodyPart;
-import javax.mail.internet.MimeMessage;
-import javax.mail.internet.MimeMultipart;
+import java.util.Base64;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
@@ -21,42 +22,55 @@ public final class BrevoAttachmentEmailAdapter implements ReportAttachmentMailPo
       final String subject,
       final String body,
       final Path attachmentPath) {
-    final Properties props = new Properties();
-    props.put("mail.smtp.auth", "true");
-    props.put("mail.smtp.starttls.enable", "true");
-    props.put("mail.smtp.host", smtpConfig.host());
-    props.put("mail.smtp.port", String.valueOf(smtpConfig.port()));
-
-    final Session session =
-        Session.getInstance(
-            props,
-            new Authenticator() {
-              @Override
-              protected PasswordAuthentication getPasswordAuthentication() {
-                return new PasswordAuthentication(smtpConfig.username(), smtpConfig.password());
-              }
-            });
-
     try {
-      final Message message = new MimeMessage(session);
-      message.setFrom(new InternetAddress(smtpConfig.fromAddress(), smtpConfig.fromName()));
-      message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(toEmail));
-      message.setSubject(subject);
+      final byte[] fileBytes = Files.readAllBytes(attachmentPath);
+      final String base64Content = Base64.getEncoder().encodeToString(fileBytes);
+      final String fileName = attachmentPath.getFileName().toString();
 
-      final MimeBodyPart textPart = new MimeBodyPart();
-      textPart.setText(body, "UTF-8");
+      final String jsonPayload =
+          String.format(
+              "{\"sender\":{\"name\":\"%s\",\"email\":\"%s\"},"
+                  + "\"to\":[{\"email\":\"%s\"}],"
+                  + "\"subject\":\"%s\","
+                  + "\"textContent\":\"%s\","
+                  + "\"attachment\":[{\"content\":\"%s\",\"name\":\"%s\"}]}",
+              escapeJson(smtpConfig.fromName()),
+              escapeJson(smtpConfig.fromAddress()),
+              escapeJson(toEmail),
+              escapeJson(subject),
+              escapeJson(body),
+              base64Content,
+              escapeJson(fileName));
 
-      final MimeBodyPart attachmentPart = new MimeBodyPart();
-      attachmentPart.attachFile(attachmentPath.toFile());
+      final HttpRequest request =
+          HttpRequest.newBuilder()
+              .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
+              .header("accept", "application/json")
+              .header("api-key", smtpConfig.password())
+              .header("content-type", "application/json")
+              .POST(HttpRequest.BodyPublishers.ofString(jsonPayload, StandardCharsets.UTF_8))
+              .build();
 
-      final Multipart multipart = new MimeMultipart();
-      multipart.addBodyPart(textPart);
-      multipart.addBodyPart(attachmentPart);
+      final HttpResponse<String> response =
+          HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 
-      message.setContent(multipart);
-      Transport.send(message);
+      if (response.statusCode() < 200 || response.statusCode() >= 300) {
+        throw new IllegalStateException(
+            "Brevo API HTTP " + response.statusCode() + ": " + response.body());
+      }
     } catch (final Exception ex) {
-      throw new IllegalStateException("Error enviando correo con adjunto via Brevo SMTP: " + ex.getMessage(), ex);
+      throw new IllegalStateException(
+          "Error enviando correo con adjunto via Brevo: " + ex.getMessage(), ex);
     }
+  }
+
+  private static String escapeJson(final String text) {
+    if (text == null) {
+      return "";
+    }
+    return text.replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\r", "")
+        .replace("\n", "\\n");
   }
 }

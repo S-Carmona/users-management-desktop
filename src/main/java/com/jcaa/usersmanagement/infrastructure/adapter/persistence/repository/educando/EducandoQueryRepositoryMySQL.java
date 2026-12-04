@@ -1,225 +1,217 @@
 ﻿package com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.educando;
 
-import com.jcaa.usersmanagement.application.port.out.educando.EducandoQueryPort;
+import com.jcaa.usersmanagement.application.port.out.educando.EducandoQueryRepositoryPort;
 import com.jcaa.usersmanagement.domain.model.educando.*;
-import com.jcaa.usersmanagement.infrastructure.adapter.persistence.exception.PersistenceException;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
-public final class EducandoQueryRepositoryMySQL implements EducandoQueryPort {
-
-  private static final String SQL_PROGRAMAS_FILTRO =
-      """
-      SELECT id, codigo, nombre, modalidad, valor_matricula, estado
-      FROM programas_academicos
-      WHERE (? = 'TODOS' OR estado = ?)
-        AND (? = 'TODAS' OR modalidad = ?)
-      ORDER BY nombre ASC
-      """;
-
-  private static final String SQL_ESTUDIANTES_BUSQUEDA =
-      """
-      SELECT id, documento, nombres, apellidos, email, telefono, estado
-      FROM estudiantes
-      WHERE documento LIKE ?
-         OR nombres LIKE ?
-         OR apellidos LIKE ?
-      ORDER BY apellidos ASC, nombres ASC
-      """;
-
-  private static final String SQL_MATRICULAS_JOIN =
-      """
-      SELECT m.id AS matricula_id,
-             m.periodo,
-             m.fecha_matricula,
-             e.documento,
-             CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
-             p.codigo AS codigo_programa,
-             p.nombre AS nombre_programa,
-             m.valor_total,
-             m.estado AS estado_matricula
-      FROM matriculas m
-      INNER JOIN estudiantes e ON m.estudiante_id = e.id
-      INNER JOIN programas_academicos p ON m.programa_id = p.id
-      WHERE (? = 'TODOS' OR m.periodo = ?)
-      ORDER BY m.fecha_matricula DESC
-      """;
-
-  private static final String SQL_CONSOLIDADO_PROGRAMAS =
-      """
-      SELECT p.codigo,
-             p.nombre,
-             p.modalidad,
-             COUNT(DISTINCT m.id) AS total_matriculados,
-             COALESCE(SUM(pg.monto), 0.00) AS total_recaudado
-      FROM programas_academicos p
-      LEFT JOIN matriculas m
-             ON p.id = m.programa_id
-            AND (? = 'TODAS' OR m.estado = ?)
-      LEFT JOIN pagos pg
-             ON m.id = pg.matricula_id
-            AND pg.estado_pago = 'PAGADO'
-      GROUP BY p.id, p.codigo, p.nombre, p.modalidad
-      ORDER BY total_recaudado DESC, total_matriculados DESC
-      """;
-
-  private static final String SQL_PAGOS_DETALLE =
-      """
-      SELECT pg.id AS pago_id,
-             pg.fecha_pago,
-             e.documento,
-             CONCAT(e.nombres, ' ', e.apellidos) AS estudiante,
-             p.nombre AS programa,
-             m.periodo,
-             pg.monto,
-             pg.metodo_pago,
-             pg.estado_pago
-      FROM pagos pg
-      INNER JOIN matriculas m ON pg.matricula_id = m.id
-      INNER JOIN estudiantes e ON m.estudiante_id = e.id
-      INNER JOIN programas_academicos p ON m.programa_id = p.id
-      WHERE (? = 'TODOS' OR pg.estado_pago = ?)
-        AND (? = 'TODOS' OR pg.metodo_pago = ?)
-      ORDER BY pg.fecha_pago DESC
-      """;
+public final class EducandoQueryRepositoryMySQL implements EducandoQueryRepositoryPort {
 
   private final Connection connection;
 
   @Override
-  public List<ProgramaAcademicoRecord> findProgramasByEstadoAndModalidad(
-      final String estado, final String modalidad) {
-    final List<ProgramaAcademicoRecord> results = new ArrayList<>();
-    try (PreparedStatement ps = connection.prepareStatement(SQL_PROGRAMAS_FILTRO)) {
-      ps.setString(1, estado);
-      ps.setString(2, estado);
-      ps.setString(3, modalidad);
-      ps.setString(4, modalidad);
+  public List<BienCatalogoRecord> findBienesByFiltro(
+      final String tipoBien, final String categoria) {
+    final String sql =
+        """
+        SELECT b.codigo_universal, b.nombre, b.tipo_bien,
+               c.nombre AS categoria, u.nombre AS unidad,
+               b.stock_minimo, b.nivel_reorden
+        FROM bien b
+        INNER JOIN categoria_bien c ON b.id_categoria = c.id_categoria
+        INNER JOIN unidad_medida u ON b.id_unidad = u.id_unidad
+        WHERE (? = 'TODOS' OR UPPER(b.tipo_bien) = UPPER(?))
+          AND (? = '' OR UPPER(c.nombre) LIKE UPPER(?))
+        ORDER BY b.codigo_universal ASC
+        """;
+    final String tipoParam = (tipoBien == null || tipoBien.isBlank()) ? "TODOS" : tipoBien.trim();
+    final String catParam = (categoria == null) ? "" : categoria.trim();
+
+    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+      ps.setString(1, tipoParam);
+      ps.setString(2, tipoParam);
+      ps.setString(3, catParam);
+      ps.setString(4, "%" + catParam + "%");
       try (ResultSet rs = ps.executeQuery()) {
+        final List<BienCatalogoRecord> list = new ArrayList<>();
         while (rs.next()) {
-          results.add(
-              new ProgramaAcademicoRecord(
-                  rs.getString("id"),
-                  rs.getString("codigo"),
+          list.add(
+              new BienCatalogoRecord(
+                  rs.getString("codigo_universal"),
                   rs.getString("nombre"),
-                  rs.getString("modalidad"),
-                  rs.getBigDecimal("valor_matricula"),
+                  rs.getString("tipo_bien"),
+                  rs.getString("categoria"),
+                  rs.getString("unidad"),
+                  rs.getInt("stock_minimo"),
+                  rs.getInt("nivel_reorden")));
+        }
+        return list;
+      }
+    } catch (SQLException ex) {
+      throw new IllegalStateException("Error consultando catalogo de bienes: " + ex.getMessage(), ex);
+    }
+  }
+
+  @Override
+  public List<ProveedorEducandoRecord> findProveedoresByFiltro(final String criterio) {
+    final String sql =
+        """
+        SELECT p.nit, p.nombre,
+               COUNT(DISTINCT c.id_cotizacion) AS total_cotizaciones,
+               COUNT(DISTINCT oc.nro_orden) AS total_ordenes
+        FROM proveedor p
+        LEFT JOIN cotizacion c ON p.nit = c.nit
+        LEFT JOIN orden_compra oc ON p.nit = oc.nit
+        WHERE p.nit LIKE ? OR UPPER(p.nombre) LIKE UPPER(?)
+        GROUP BY p.nit, p.nombre
+        ORDER BY p.nombre ASC
+        """;
+    final String term = "%" + (criterio == null ? "" : criterio.trim()) + "%";
+
+    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+      ps.setString(1, term);
+      ps.setString(2, term);
+      try (ResultSet rs = ps.executeQuery()) {
+        final List<ProveedorEducandoRecord> list = new ArrayList<>();
+        while (rs.next()) {
+          list.add(
+              new ProveedorEducandoRecord(
+                  rs.getString("nit"),
+                  rs.getString("nombre"),
+                  rs.getInt("total_cotizaciones"),
+                  rs.getInt("total_ordenes")));
+        }
+        return list;
+      }
+    } catch (SQLException ex) {
+      throw new IllegalStateException("Error buscando proveedores: " + ex.getMessage(), ex);
+    }
+  }
+
+  @Override
+  public List<SolicitudCompraDetalleRecord> findSolicitudesByEstado(final String estado) {
+    final String sql =
+        """
+        SELECT sc.nro_consecutivo, sc.fecha,
+               e.nombre AS solicitante, e.cargo,
+               cc.nombre AS centro_costos,
+               rp.nombre AS rubro,
+               sc.total, sc.estado
+        FROM solicitud_compra sc
+        INNER JOIN empleado e ON sc.cedula_empleado = e.cedula
+        INNER JOIN centro_costos cc ON sc.id_cc = cc.id_cc
+        INNER JOIN rubro_presupuestal rp ON sc.id_rubro = rp.id_rubro
+        WHERE (? = 'TODOS' OR UPPER(sc.estado) = UPPER(?))
+        ORDER BY sc.fecha DESC
+        """;
+    final String estParam = (estado == null || estado.isBlank()) ? "TODOS" : estado.trim();
+
+    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+      ps.setString(1, estParam);
+      ps.setString(2, estParam);
+      try (ResultSet rs = ps.executeQuery()) {
+        final List<SolicitudCompraDetalleRecord> list = new ArrayList<>();
+        while (rs.next()) {
+          list.add(
+              new SolicitudCompraDetalleRecord(
+                  rs.getInt("nro_consecutivo"),
+                  rs.getDate("fecha").toLocalDate(),
+                  rs.getString("solicitante"),
+                  rs.getString("cargo"),
+                  rs.getString("centro_costos"),
+                  rs.getString("rubro"),
+                  rs.getBigDecimal("total"),
                   rs.getString("estado")));
         }
+        return list;
       }
-      return results;
-    } catch (final SQLException ex) {
-      throw PersistenceException.becauseFindAllFailed(ex);
+    } catch (SQLException ex) {
+      throw new IllegalStateException("Error consultando solicitudes de compra: " + ex.getMessage(), ex);
     }
   }
 
   @Override
-  public List<EstudianteRecord> searchEstudiantesByDocumentoOrNombre(final String filtro) {
-    final List<EstudianteRecord> results = new ArrayList<>();
-    final String pattern = "%" + (filtro == null ? "" : filtro.trim()) + "%";
-    try (PreparedStatement ps = connection.prepareStatement(SQL_ESTUDIANTES_BUSQUEDA)) {
-      ps.setString(1, pattern);
-      ps.setString(2, pattern);
-      ps.setString(3, pattern);
-      try (ResultSet rs = ps.executeQuery()) {
-        while (rs.next()) {
-          results.add(
-              new EstudianteRecord(
-                  rs.getString("id"),
-                  rs.getString("documento"),
-                  rs.getString("nombres"),
-                  rs.getString("apellidos"),
-                  rs.getString("email"),
-                  rs.getString("telefono"),
-                  rs.getString("estado")));
-        }
-      }
-      return results;
-    } catch (final SQLException ex) {
-      throw PersistenceException.becauseFindAllFailed(ex);
-    }
-  }
+  public List<RubroConsolidadoRecord> findConsolidadoPresupuestal(final int anio) {
+    final String sql =
+        """
+        SELECT rp.id_rubro, rp.nombre, rp.anio, rp.presupuesto_asignado,
+               COUNT(sc.nro_consecutivo) AS total_solicitudes,
+               COALESCE(SUM(CASE WHEN sc.estado = 'APROBADA' THEN sc.total ELSE 0 END), 0) AS comprometido,
+               (rp.presupuesto_asignado - COALESCE(SUM(CASE WHEN sc.estado = 'APROBADA' THEN sc.total ELSE 0 END), 0)) AS disponible
+        FROM rubro_presupuestal rp
+        LEFT JOIN solicitud_compra sc ON rp.id_rubro = sc.id_rubro
+        WHERE (? = 0 OR rp.anio = ?)
+        GROUP BY rp.id_rubro, rp.nombre, rp.anio, rp.presupuesto_asignado
+        ORDER BY rp.id_rubro ASC
+        """;
 
-  @Override
-  public List<MatriculaDetalleRecord> findMatriculasByPeriodo(final String periodo) {
-    final List<MatriculaDetalleRecord> results = new ArrayList<>();
-    try (PreparedStatement ps = connection.prepareStatement(SQL_MATRICULAS_JOIN)) {
-      ps.setString(1, periodo);
-      ps.setString(2, periodo);
+    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+      ps.setInt(1, anio);
+      ps.setInt(2, anio);
       try (ResultSet rs = ps.executeQuery()) {
+        final List<RubroConsolidadoRecord> list = new ArrayList<>();
         while (rs.next()) {
-          results.add(
-              new MatriculaDetalleRecord(
-                  rs.getString("matricula_id"),
-                  rs.getString("periodo"),
-                  rs.getDate("fecha_matricula").toLocalDate(),
-                  rs.getString("documento"),
-                  rs.getString("estudiante"),
-                  rs.getString("codigo_programa"),
-                  rs.getString("nombre_programa"),
-                  rs.getBigDecimal("valor_total"),
-                  rs.getString("estado_matricula")));
-        }
-      }
-      return results;
-    } catch (final SQLException ex) {
-      throw PersistenceException.becauseFindAllFailed(ex);
-    }
-  }
-
-  @Override
-  public List<ProgramaConsolidadoRecord> getConsolidadoFinancieroPorPrograma(
-      final String estadoMatricula) {
-    final List<ProgramaConsolidadoRecord> results = new ArrayList<>();
-    try (PreparedStatement ps = connection.prepareStatement(SQL_CONSOLIDADO_PROGRAMAS)) {
-      ps.setString(1, estadoMatricula);
-      ps.setString(2, estadoMatricula);
-      try (ResultSet rs = ps.executeQuery()) {
-        while (rs.next()) {
-          results.add(
-              new ProgramaConsolidadoRecord(
-                  rs.getString("codigo"),
+          list.add(
+              new RubroConsolidadoRecord(
+                  rs.getInt("id_rubro"),
                   rs.getString("nombre"),
-                  rs.getString("modalidad"),
-                  rs.getLong("total_matriculados"),
-                  rs.getBigDecimal("total_recaudado")));
+                  rs.getInt("anio"),
+                  rs.getBigDecimal("presupuesto_asignado"),
+                  rs.getLong("total_solicitudes"),
+                  rs.getBigDecimal("comprometido"),
+                  rs.getBigDecimal("disponible")));
         }
+        return list;
       }
-      return results;
-    } catch (final SQLException ex) {
-      throw PersistenceException.becauseFindAllFailed(ex);
+    } catch (SQLException ex) {
+      throw new IllegalStateException("Error generando consolidado presupuestal: " + ex.getMessage(), ex);
     }
   }
 
   @Override
-  public List<PagoDetalleRecord> findPagosByEstadoAndMetodo(
-      final String estadoPago, final String metodoPago) {
-    final List<PagoDetalleRecord> results = new ArrayList<>();
-    try (PreparedStatement ps = connection.prepareStatement(SQL_PAGOS_DETALLE)) {
-      ps.setString(1, estadoPago);
-      ps.setString(2, estadoPago);
-      ps.setString(3, metodoPago);
-      ps.setString(4, metodoPago);
+  public List<OrdenCompraDetalleRecord> findOrdenesCompraByEstado(final String estado) {
+    final String sql =
+        """
+        SELECT oc.nro_orden, oc.fecha_orden,
+               p.nit, p.nombre AS proveedor,
+               c.nro_consecutivo, oc.monto_total, oc.estado,
+               e.nombre AS aprobador
+        FROM orden_compra oc
+        INNER JOIN proveedor p ON oc.nit = p.nit
+        INNER JOIN cotizacion c ON oc.id_cotizacion = c.id_cotizacion
+        INNER JOIN empleado e ON oc.cedula_aprobador = e.cedula
+        WHERE (? = 'TODOS' OR UPPER(oc.estado) = UPPER(?))
+        ORDER BY oc.nro_orden ASC
+        """;
+    final String estParam = (estado == null || estado.isBlank()) ? "TODOS" : estado.trim();
+
+    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+      ps.setString(1, estParam);
+      ps.setString(2, estParam);
       try (ResultSet rs = ps.executeQuery()) {
+        final List<OrdenCompraDetalleRecord> list = new ArrayList<>();
         while (rs.next()) {
-          results.add(
-              new PagoDetalleRecord(
-                  rs.getString("pago_id"),
-                  rs.getDate("fecha_pago").toLocalDate(),
-                  rs.getString("documento"),
-                  rs.getString("estudiante"),
-                  rs.getString("programa"),
-                  rs.getString("periodo"),
-                  rs.getBigDecimal("monto"),
-                  rs.getString("metodo_pago"),
-                  rs.getString("estado_pago")));
+          list.add(
+              new OrdenCompraDetalleRecord(
+                  rs.getInt("nro_orden"),
+                  rs.getDate("fecha_orden").toLocalDate(),
+                  rs.getString("nit"),
+                  rs.getString("proveedor"),
+                  rs.getInt("nro_consecutivo"),
+                  rs.getBigDecimal("monto_total"),
+                  rs.getString("estado"),
+                  rs.getString("aprobador")));
         }
+        return list;
       }
-      return results;
-    } catch (final SQLException ex) {
-      throw PersistenceException.becauseFindAllFailed(ex);
+    } catch (SQLException ex) {
+      throw new IllegalStateException("Error consultando ordenes de compra: " + ex.getMessage(), ex);
     }
   }
 }

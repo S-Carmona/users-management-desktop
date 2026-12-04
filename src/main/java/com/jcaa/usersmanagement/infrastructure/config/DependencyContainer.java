@@ -1,7 +1,7 @@
 ﻿package com.jcaa.usersmanagement.infrastructure.config;
 
 import com.jcaa.usersmanagement.application.port.in.*;
-import com.jcaa.usersmanagement.application.port.in.educando.EducandoReportUseCase;
+import com.jcaa.usersmanagement.application.port.in.educando.EducandoQueriesUseCase;
 import com.jcaa.usersmanagement.application.port.in.export.ExportEducandoReportUseCase;
 import com.jcaa.usersmanagement.application.service.*;
 import com.jcaa.usersmanagement.application.service.educando.EducandoReportService;
@@ -101,9 +101,9 @@ public final class DependencyContainer {
 
         final EducandoQueryRepositoryMySQL educandoQueryRepository =
                 new EducandoQueryRepositoryMySQL(connection);
-        final EducandoReportUseCase educandoReportUseCase =
+        final EducandoQueriesUseCase EducandoQueriesUseCase =
                 new EducandoReportService(educandoQueryRepository);
-        this.educandoController = new EducandoController(educandoReportUseCase);
+        this.educandoController = new EducandoController(EducandoQueriesUseCase);
 
         final BrevoAttachmentEmailAdapter brevoAttachmentAdapter =
                 new BrevoAttachmentEmailAdapter(smtpConfig);
