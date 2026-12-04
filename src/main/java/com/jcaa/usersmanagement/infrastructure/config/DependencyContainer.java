@@ -2,10 +2,16 @@
 
 import com.jcaa.usersmanagement.application.port.in.*;
 import com.jcaa.usersmanagement.application.port.in.educando.EducandoReportUseCase;
+import com.jcaa.usersmanagement.application.port.in.export.ExportEducandoReportUseCase;
 import com.jcaa.usersmanagement.application.service.*;
 import com.jcaa.usersmanagement.application.service.educando.EducandoReportService;
+import com.jcaa.usersmanagement.application.service.export.ExportEducandoReportService;
+import com.jcaa.usersmanagement.infrastructure.adapter.email.BrevoAttachmentEmailAdapter;
 import com.jcaa.usersmanagement.infrastructure.adapter.email.JavaMailEmailSenderAdapter;
 import com.jcaa.usersmanagement.infrastructure.adapter.email.SmtpConfig;
+import com.jcaa.usersmanagement.infrastructure.adapter.export.ExcelReportExportStrategy;
+import com.jcaa.usersmanagement.infrastructure.adapter.export.JsonReportExportStrategy;
+import com.jcaa.usersmanagement.infrastructure.adapter.export.PdfReportExportStrategy;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.DatabaseConfig;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.config.DatabaseConnectionFactory;
 import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.ProviderRepositoryMySQL;
@@ -14,12 +20,12 @@ import com.jcaa.usersmanagement.infrastructure.adapter.persistence.repository.ed
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.EducandoController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.ProviderController;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.controller.UserController;
-
+import jakarta.validation.Validator;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.Statement;
-import jakarta.validation.Validator;
+import java.util.List;
 
 public final class DependencyContainer {
 
@@ -39,6 +45,7 @@ public final class DependencyContainer {
     private final UserController userController;
     private final ProviderController providerController;
     private final EducandoController educandoController;
+    private final ExportEducandoReportUseCase exportUseCase;
 
     public DependencyContainer() {
         final AppProperties properties = new AppProperties();
@@ -47,8 +54,8 @@ public final class DependencyContainer {
         initializeSchema(connection);
         final UserRepositoryMySQL userRepository = new UserRepositoryMySQL(connection);
 
-        final JavaMailEmailSenderAdapter emailSender =
-                new JavaMailEmailSenderAdapter(buildSmtpConfig(properties));
+        final SmtpConfig smtpConfig = buildSmtpConfig(properties);
+        final JavaMailEmailSenderAdapter emailSender = new JavaMailEmailSenderAdapter(smtpConfig);
         final EmailNotificationService emailNotification = new EmailNotificationService(emailSender);
 
         final Validator validator = ValidatorProvider.buildValidator();
@@ -97,6 +104,16 @@ public final class DependencyContainer {
         final EducandoReportUseCase educandoReportUseCase =
                 new EducandoReportService(educandoQueryRepository);
         this.educandoController = new EducandoController(educandoReportUseCase);
+
+        final BrevoAttachmentEmailAdapter brevoAttachmentAdapter =
+                new BrevoAttachmentEmailAdapter(smtpConfig);
+        this.exportUseCase =
+                new ExportEducandoReportService(
+                        List.of(
+                                new JsonReportExportStrategy(),
+                                new ExcelReportExportStrategy(),
+                                new PdfReportExportStrategy()),
+                        brevoAttachmentAdapter);
     }
 
     public UserController userController() {
@@ -109,6 +126,10 @@ public final class DependencyContainer {
 
     public EducandoController educandoController() {
         return educandoController;
+    }
+
+    public ExportEducandoReportUseCase exportUseCase() {
+        return exportUseCase;
     }
 
     private static void initializeSchema(final Connection connection) {

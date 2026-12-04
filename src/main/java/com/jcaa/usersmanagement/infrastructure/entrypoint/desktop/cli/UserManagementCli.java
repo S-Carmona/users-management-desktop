@@ -1,6 +1,8 @@
 ﻿package com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli;
 
+import com.jcaa.usersmanagement.application.port.in.export.ExportEducandoReportUseCase;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.*;
+import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.educando.EducandoExportHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.handler.educando.EducandoQueriesHandler;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.ConsoleIO;
 import com.jcaa.usersmanagement.infrastructure.entrypoint.desktop.cli.io.UserResponsePrinter;
@@ -27,6 +29,7 @@ public final class UserManagementCli {
   private final UserController userController;
   private final ProviderController providerController;
   private final EducandoController educandoController;
+  private final ExportEducandoReportUseCase exportUseCase;
   private final ConsoleIO console;
 
   public void start() {
@@ -79,7 +82,8 @@ public final class UserManagementCli {
         Map.entry(MenuOption.CREATE_PROVIDER, new CreateProviderHandler(providerController, console)),
         Map.entry(MenuOption.UPDATE_PROVIDER, new UpdateProviderHandler(providerController, console)),
         Map.entry(MenuOption.DELETE_PROVIDER, new DeleteProviderHandler(providerController, console)),
-        Map.entry(MenuOption.EDUCANDO_QUERIES, new EducandoQueriesHandler(educandoController, console))
+        Map.entry(MenuOption.EDUCANDO_QUERIES, new EducandoQueriesHandler(educandoController, console)),
+        Map.entry(MenuOption.EDUCANDO_EXPORT, new EducandoExportHandler(educandoController, exportUseCase, console))
     );
   }
 

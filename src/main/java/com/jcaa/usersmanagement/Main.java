@@ -19,6 +19,7 @@ public final class Main {
               container.userController(),
               container.providerController(),
               container.educandoController(),
+              container.exportUseCase(),
               new ConsoleIO(scanner, System.out))
           .start();
     }

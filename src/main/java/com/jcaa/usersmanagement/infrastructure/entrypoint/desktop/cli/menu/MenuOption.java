@@ -20,6 +20,7 @@ public enum MenuOption {
   UPDATE_PROVIDER(10, "Update provider"),
   DELETE_PROVIDER(11, "Delete provider"),
   EDUCANDO_QUERIES(12, "Educando S.A. - Consultas SQL (5 reportes)"),
+  EDUCANDO_EXPORT(13, "Educando S.A. - Exportar (JSON/Excel/PDF) + Brevo"),
   EXIT(0, "Exit");
 
   private final int number;
